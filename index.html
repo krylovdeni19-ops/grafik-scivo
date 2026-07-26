@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5">
+<title>Табель-график СЦИО</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Segoe UI',Arial,sans-serif;background:#f0f2f5;padding:16px;color:#1a1a2e;}
+  .container{max-width:1400px;margin:0 auto;background:#fff;border-radius:16px;padding:20px;box-shadow:0 2px 20px rgba(0,0,0,.08);}
+  h1{font-size:24px;margin-bottom:2px;color:#1a1a2e;}
+  .sub{color:#888;font-size:13px;margin-bottom:16px;}
+  
+  .header{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:12px;}
+  .tools{display:flex;gap:6px;flex-wrap:wrap;}
+  .tools button{padding:6px 14px;border:1px solid #ddd;border-radius:8px;background:#fff;cursor:pointer;font-size:12px;transition:.2s;}
+  .tools button:hover{background:#f0f0f0;}
+  
+  .tabs{display:flex;gap:4px;border-bottom:2px solid #eee;margin-bottom:16px;overflow-x:auto;}
+  .tabs button{background:none;border:none;padding:10px 18px;font-size:14px;font-weight:600;color:#888;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap;}
+  .tabs button.active{color:#1a1a2e;border-bottom-color:#4a6cf7;}
+  
+  .panel{display:none;}
+  .panel.active{display:block;}
+  
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:16px;}
+  .stat{background:#f8f9fc;padding:12px 16px;border-radius:10px;border-left:4px solid #4a6cf7;}
+  .stat .num{font-size:22px;font-weight:700;}
+  .stat .lbl{font-size:12px;color:#888;margin-top:2px;}
+  .stat.day{border-left-color:#e67e22;}
+  .stat.night{border-left-color:#2c3e8a;}
+  .stat.sick{border-left-color:#dc2626;}
+  .stat.vac{border-left-color:#7c3aed;}
+  
+  .controls{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px;}
+  .field{display:flex;flex-direction:column;gap:3px;}
+  .field label{font-size:11px;font-weight:600;color:#888;text-transform:uppercase;}
+  .field input,.field select{padding:6px 10px;border:1px solid #ddd;border-radius:8px;font-size:13px;background:#fff;min-width:60px;}
+  .month-nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+  .month-nav button{width:30px;height:30px;border-radius:8px;border:1px solid #ddd;background:#fff;cursor:pointer;font-size:16px;}
+  .month-nav button:hover{background:#f5f5f5;}
+  .month-label{font-weight:700;font-size:18px;min-width:100px;text-align:center;}
+  
+  .search-wrap{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;align-items:flex-end;}
+  .search-wrap .field{flex:1;min-width:150px;}
+  .view-toggle{display:flex;gap:4px;background:#f0f2f5;border-radius:8px;padding:3px;}
+  .view-toggle button{border:none;background:transparent;padding:5px 14px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;color:#888;transition:.2s;}
+  .view-toggle button.active{background:#4a6cf7;color:#fff;}
+  
+  .schedule-scroll{overflow:auto;border-radius:10px;border:1px solid #eee;max-height:60vh;background:#fff;}
+  table{width:100%;border-collapse:collapse;font-size:12px;min-width:600px;}
+  th,td{padding:6px 8px;border-bottom:1px solid #eee;border-right:1px solid #eee;text-align:center;white-space:nowrap;}
+  th{position:sticky;top:0;background:#f8f9fc;font-weight:700;z-index:2;}
+  td:first-child,th:first-child{position:sticky;left:0;background:#fff;z-index:1;text-align:left;min-width:120px;}
+  th:first-child{z-index:3;}
+  td.weekend,th.weekend{background:#fff8f0;}
+  td.today,th.today{background:linear-gradient(135deg,#fff5f5,#fffbe6);border-radius:6px;position:relative;}
+  td.today::before,th.today::before{content:'';position:absolute;inset:-1px;border-radius:6px;padding:1px;background:linear-gradient(135deg,#ff6b6b,#ffd93d);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;z-index:-1;animation:glowPulse 3s ease-in-out infinite;}
+  @keyframes glowPulse{0%,100%{opacity:1}50%{opacity:.6}}
+  th.today .marker{position:absolute;top:-6px;left:50%;transform:translateX(-50%);font-size:8px;animation:bounce 2s infinite;background:linear-gradient(135deg,#ff6b6b,#ffd93d);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:900;}
+  @keyframes bounce{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-4px)}}
+  
+  .badge{display:inline-block;padding:0 6px;border-radius:4px;font-weight:700;font-size:11px;border:1px solid transparent;min-width:20px;}
+  .badge.Р{background:#dcfce7;color:#16a34a;border-color:#16a34a;}
+  .badge.РЗ{background:#fef1d6;color:#b45309;border-color:#b45309;}
+  .badge.В{background:#eef1f5;color:#94a3b8;border-color:#94a3b8;}
+  .badge.Б{background:#fde3e2;color:#dc2626;border-color:#dc2626;}
+  .badge.О{background:#ede4fd;color:#7c3aed;border-color:#7c3aed;}
+  .badge.Р-День{background:#fdebd0;color:#e67e22;border-color:#e67e22;}
+  .badge.РЗ-День{background:#fdebd0;color:#e67e22;border-color:#e67e22;border-style:dashed;}
+  .badge.Р-Ночь{background:#d6dbf5;color:#2c3e8a;border-color:#2c3e8a;}
+  .badge.РЗ-Ночь{background:#d6dbf5;color:#2c3e8a;border-color:#2c3e8a;border-style:dashed;}
+  
+  .totals td{background:#f3f5fb;font-weight:700;}
+  
+  .calendar-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:12px;background:#fff;border-radius:10px;border:1px solid #eee;}
+  .calendar-cell{background:#f8f9fc;border-radius:6px;padding:4px;min-height:60px;border:1.5px solid transparent;}
+  .calendar-cell .date{font-weight:700;font-size:12px;text-align:right;color:#888;padding:0 4px;}
+  .calendar-cell .date.weekend{color:#e67e22;}
+  .calendar-cell .emp-list{display:flex;flex-direction:column;gap:1px;padding:2px;}
+  .calendar-cell .emp-item{font-size:10px;display:flex;align-items:center;gap:3px;padding:1px 4px;border-radius:3px;background:rgba(255,255,255,0.5);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+  .calendar-cell .emp-item .emp-badge{font-size:8px;min-width:14px;height:14px;display:inline-flex;align-items:center;justify-content:center;border-radius:3px;font-weight:700;border:1px solid transparent;padding:0 3px;}
+  .calendar-cell .emp-item .emp-name{font-size:9px;overflow:hidden;text-overflow:ellipsis;}
+  .calendar-cell .more{font-size:8px;color:#888;text-align:right;padding:0 4px;}
+  .calendar-cell.today{background:linear-gradient(135deg,#fff5f5,#fffbe6);border-color:#ff6b6b;animation:cellGlow 2s infinite;}
+  @keyframes cellGlow{0%,100%{border-color:#ff6b6b}50%{border-color:#ffd93d}}
+  .calendar-cell.today .date{background:linear-gradient(135deg,#ff6b6b,#ffd93d);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:900;}
+  .calendar-header{background:#f8f9fc;padding:8px;text-align:center;font-weight:700;font-size:12px;color:#888;border-radius:6px;}
+  .calendar-header.weekend{background:#fff8f0;color:#e67e22;}
+  .calendar-cell.empty{background:transparent;border:none;min-height:20px;}
+  
+  .legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;}
+  .legend .chip{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:600;border:1px solid transparent;}
+  .legend .chip .sw{width:10px;height:10px;border-radius:3px;}
+  
+  .rows{display:flex;flex-direction:column;gap:6px;}
+  .rowline{display:grid;grid-template-columns:1fr;gap:6px;padding:8px;border:1px solid #eee;border-radius:10px;background:#fbfcfe;}
+  .rowline input,.rowline select{width:100%;padding:6px 8px;border:1px solid #ddd;border-radius:6px;font-size:13px;}
+  .add-link{width:100%;padding:10px;border:1.5px dashed #ddd;border-radius:10px;background:none;color:#4a6cf7;font-weight:600;font-size:13px;cursor:pointer;margin-top:10px;}
+  .add-link:hover{background:#f0f4ff;border-color:#4a6cf7;}
+  .icon-btn{width:30px;height:30px;border:none;border-radius:6px;background:transparent;color:#dc2626;cursor:pointer;font-size:16px;}
+  .icon-btn:hover{background:#fde3e2;}
+  .empty-note{text-align:center;padding:20px;color:#888;border:1.5px dashed #eee;border-radius:10px;}
+  .card{background:#fff;border-radius:12px;padding:16px 20px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.06);}
+  .card h2{font-size:16px;margin-bottom:4px;}
+  .card .hint{color:#888;font-size:12px;margin-bottom:12px;}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1a1a2e;color:#fff;padding:12px 24px;border-radius:10px;font-weight:600;font-size:14px;z-index:999;animation:slideUp .3s;max-width:90%;}
+  @keyframes slideUp{from{opacity:0;transform:translateX(-50%) translateY(20px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+  .cycle-preview{display:flex;gap:2px;}
+  .cycle-preview i{width:7px;height:12px;border-radius:2px;background:#eef1f5;display:inline-block;}
+  .cycle-preview i.on{background:#16a34a;}
+  .shift-pill-wrap{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+  
+  @media(max-width:600px){.stats{grid-template-columns:1fr 1fr;}.controls .field{width:100%;}.month-label{font-size:14px;min-width:60px;}.calendar-grid{gap:2px;padding:4px;}.calendar-cell{min-height:40px;padding:2px;}.calendar-cell .date{font-size:9px;}.calendar-cell .emp-item{font-size:8px;}.calendar-cell .emp-item .emp-name{font-size:7px;}.calendar-cell .emp-item .emp-badge{font-size:6px;min-width:10px;height:10px;}}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div>
+      <h1>Табель-график СЦИО</h1>
+      <div class="sub">Сменный график: смены, замены, больничные и отпуска — считаются автоматически</div>
+    </div>
+    <div class="tools">
+      <button onclick="exportData()">⬇ JSON</button>
+      <button onclick="exportCSV()">📊 CSV</button>
+      <button onclick="document.getElementById('importFile').click()">⬆</button>
+      <input id="importFile" type="file" accept="application/json" style="display:none" onchange="importData(event)">
+      <button onclick="goToday()">📅</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="active" onclick="showTab('grafik')">📊 График</button>
+    <button onclick="showTab('people')">👥 Сотрудники</button>
+    <button onclick="showTab('swaps')">🩺 Замены</button>
+    <button onclick="showTab('settings')">⚙️ Циклы</button>
+  </div>
+
+  <!-- ГРАФИК -->
+  <div id="tab-grafik" class="panel active">
+    <div class="stats" id="statsRow"></div>
+
+    <div class="card">
+      <div class="controls">
+        <div class="month-nav">
+          <button onclick="shiftMonth(-1)">‹</button>
+          <div class="field">
+            <label>Месяц</label>
+            <select id="monthSel" onchange="renderAll()"></select>
+          </div>
+          <button onclick="shiftMonth(1)">›</button>
+          <span class="month-label" id="monthLabel">Август 2026</span>
+        </div>
+        <div class="field"><label>Год</label><input id="yearInput" type="number" value="2026" onchange="renderAll()"></div>
+        <div class="field"><label>Часов</label><input id="shiftHours" type="number" value="12" onchange="renderAll()"></div>
+        <div class="field"><label>Дата отсчёта</label><input id="refDate" type="date" value="2026-08-01" onchange="renderAll()"></div>
+      </div>
+    </div>
+
+    <div class="search-wrap">
+      <div class="field"><label>🔎 Поиск</label><input id="searchInput" placeholder="ФИО..." oninput="debounceRender()"></div>
+      <div class="field"><label>Фильтр</label>
+        <select id="filterShift" onchange="renderSchedule()">
+          <option value="">Все</option>
+          <option value="День 1">День 1</option><option value="День 2">День 2</option>
+          <option value="Ночь 1">Ночь 1</option><option value="Ночь 2">Ночь 2</option>
+        </select>
+      </div>
+      <div class="view-toggle">
+        <button class="active" data-view="table" onclick="switchView('table')">📋</button>
+        <button data-view="calendar" onclick="switchView('calendar')">📅</button>
+      </div>
+      <div style="display:flex;gap:4px;padding-bottom:3px;">
+        <button class="btn-ghost" onclick="undoAction()">↩</button>
+        <button class="btn-ghost" onclick="redoAction()">↪</button>
+      </div>
+    </div>
+
+    <div id="tableContainer"><div class="schedule-scroll"><div id="scheduleTable"></div></div></div>
+    <div id="calendarContainer" style="display:none;"></div>
+
+    <div class="legend" id="legend"></div>
+    <div id="conflictsWarning"></div>
+  </div>
+
+  <!-- СОТРУДНИКИ -->
+  <div id="tab-people" class="panel">
+    <div class="card">
+      <h2>👥 Сотрудники</h2>
+      <div class="hint">ФИО, табельный номер и тип графика.</div>
+      <div id="employeesRows" class="rows"></div>
+      <button class="add-link" onclick="addEmployee()">+ Добавить сотрудника</button>
+    </div>
+  </div>
+
+  <!-- ЗАМЕНЫ -->
+  <div id="tab-swaps" class="panel">
+    <div class="card">
+      <h2>🩺 Замены</h2>
+      <div class="hint">Больничные, отпуска и замены.</div>
+      <div id="swapsRows" class="rows"></div>
+      <button class="add-link" onclick="addSwap()">+ Добавить запись</button>
+    </div>
+  </div>
+
+  <!-- НАСТРОЙКИ -->
+  <div id="tab-settings" class="panel">
+    <div class="card">
+      <h2>⚙️ Циклы</h2>
+      <div class="hint">Настройка количества дней в цикле и рабочих дней.</div>
+      <div id="shiftTypesRows" class="rows"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== ДАННЫЕ =====
+let shiftTypes = {
+  "День 1": {cycle:4, work:2, invert:false},
+  "День 2": {cycle:4, work:2, invert:true},
+  "Ночь 1": {cycle:6, work:3, invert:false},
+  "Ночь 2": {cycle:6, work:3, invert:true}
+};
+
+let employees = [
+  {name:"Дроздов В.С.", id:"856771", shift:"День 1"},
+  {name:"Обухов Н.А.", id:"910527", shift:"Ночь 1"},
+  {name:"Круголь Д.С.", id:"977195", shift:"Ночь 1"},
+  {name:"Ометов Е.П.", id:"1232603", shift:"Ночь 1"},
+  {name:"Степанов А.В.", id:"784515", shift:"Ночь 1"},
+  {name:"Шеенкова В.М.", id:"905517", shift:"Ночь 1"},
+  {name:"Шумкин В.А.", id:"855363", shift:"День 2"},
+  {name:"Сотов А.Э.", id:"1091930", shift:"День 2"},
+  {name:"Головин А.И.", id:"855348", shift:"День 2"},
+  {name:"Михеева Л.А.", id:"909433", shift:"Ночь 2"},
+  {name:"Титаренко М.С.", id:"1467380", shift:"Ночь 2"}
+];
+
+let swaps = [];
+let currentView = 'table';
+let historyData = [];
+let historyIndex = -1;
+let searchTimeout;
+
+// ===== УТИЛИТЫ =====
+const MONTHS = ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
+const WEEKDAYS = ["Вс","Пн","Вт","Ср","Чт","Пт","Сб"];
+
+function $(id){ return document.getElementById(id); }
+function pad(n){ return String(n).padStart(2,"0"); }
+function dateKey(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+function daysInMonth(y,m){ return new Date(y,m+1,0).getDate(); }
+function isSameDay(a,b){ return a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate(); }
+function parseDate(str){ return new Date(str+'T00:00:00'); }
+
+function toast(msg){
+  const old = document.querySelector('.toast');
+  if(old) old.remove();
+  const div = document.createElement('div');
+  div.className = 'toast';
+  div.textContent = msg;
+  document.body.appendChild(div);
+  setTimeout(()=>div.remove(),2500);
+}
+
+function getShiftTypeName(s){
+  if(!s) return '';
+  if(s.includes('День')) return 'day';
+  if(s.includes('Ночь')) return 'night';
+  return '';
+}
+
+function getBadgeClass(status, emp){
+  let cls = status;
+  if(status==='Р' || status==='РЗ'){
+    const type = getShiftTypeName(emp.shift);
+    if(type) cls = status + '-' + (type==='day'?'День':'Ночь');
+  }
+  return cls;
+}
+
+// ===== ОСНОВНЫЕ ФУНКЦИИ =====
+function computeStatus(day, emp, refDate){
+  const key = dateKey(day);
+  const orig = swaps.filter(s => s.date===key && s.original===emp.name);
+  if(orig.some(s=>s.reason==="Больничный")) return "Б";
+  if(orig.some(s=>s.reason==="Отпуск")) return "О";
+  if(orig.length>0) return "В";
+  if(swaps.some(s=>s.date===key && s.substitute===emp.name)) return "РЗ";
+  if(!emp.shift || !shiftTypes[emp.shift]) return "";
+  const def = shiftTypes[emp.shift];
+  const diff = Math.round((day - refDate) / 86400000);
+  let mod = diff % def.cycle;
+  if(mod<0) mod += def.cycle;
+  return (def.invert ? (mod>=def.work) : (mod<def.work)) ? "Р" : "В";
+}
+
+function renderCyclePreview(def){
+  let html = '<span class="cycle-preview">';
+  for(let i=0;i<def.cycle;i++){
+    const on = def.invert ? (i>=def.work) : (i<def.work);
+    html += `<i class="${on?'on':''}"></i>`;
+  }
+  html += '</span>';
+  return html;
+}
+
+// ===== ИСТОРИЯ =====
+function pushHistory(){
+  const state = JSON.stringify({employees, swaps, shiftTypes});
+  historyData = historyData.slice(0, historyIndex+1);
+  historyData.push(state);
+  if(historyData.length>50) historyData.shift();
+  historyIndex = historyData.length-1;
+}
+
+function undoAction(){
+  if(historyIndex>0){ historyIndex--; restoreState(historyData[historyIndex]); toast('↩ Отменено'); }
+  else toast('❌ Нечего отменять');
+}
+
+function redoAction(){
+  if(historyIndex<historyData.length-1){ historyIndex++; restoreState(historyData[historyIndex]); toast('↪ Повторено'); }
+  else toast('❌ Нечего повторять');
+}
+
+function restoreState(json){
+  const data = JSON.parse(json);
+  employees = data.employees;
+  swaps = data.swaps;
+  shiftTypes = data.shiftTypes;
+  renderAll();
+}
+
+// ===== ВКЛАДКИ =====
+function showTab(name){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  const el = $('tab-'+name);
+  if(el) el.classList.add('active');
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.tabs button').forEach(b=>{
+    if(b.textContent.includes(name==='grafik'?'График':name==='people'?'Сотрудники':name==='swaps'?'Замены':'Циклы')){
+      b.classList.add('active');
+    }
+  });
+}
+
+// ===== ПЕРЕКЛЮЧЕНИЕ ВИДОВ =====
+function switchView(view){
+  currentView = view;
+  document.querySelectorAll('.view-toggle button').forEach(b=>{
+    b.classList.toggle('active', b.dataset.view===view);
+  });
+  $('tableContainer').style.display = view==='table' ? 'block' : 'none';
+  $('calendarContainer').style.display = view==='calendar' ? 'block' : 'none';
+  renderSchedule();
+}
+
+// ===== РЕНДЕР: СОТРУДНИКИ =====
+function renderEmployees(){
+  let html = '';
+  employees.forEach((e,i)=>{
+    const def = shiftTypes[e.shift];
+    const label = e.shift && e.shift.includes('День') ? '🟡' : (e.shift && e.shift.includes('Ночь') ? '🔵' : '');
+    html += `<div class="rowline">
+      <input value="${e.name}" placeholder="ФИО" onchange="employees[${i}].name=this.value; renderAll()">
+      <input value="${e.id||''}" placeholder="Табельный №" onchange="employees[${i}].id=this.value">
+      <div class="shift-pill-wrap">
+        <select onchange="employees[${i}].shift=this.value; renderAll()">
+          <option value="">— тип —</option>
+          ${Object.keys(shiftTypes).map(s=>`<option value="${s}" ${e.shift===s?'selected':''}>${s}</option>`).join('')}
+        </select>
+        ${def ? renderCyclePreview(def) : ''}
+        ${label ? `<span>${label}</span>` : ''}
+      </div>
+      <button class="icon-btn" onclick="employees.splice(${i},1); renderAll()">✕</button>
+    </div>`;
+  });
+  $('employeesRows').innerHTML = html || '<div class="empty-note">Нет сотрудников</div>';
+}
+
+function addEmployee(){
+  employees.push({name:"Новый сотрудник", id:"", shift:""});
+  renderAll();
+  showTab('people');
+}
+
+// ===== РЕНДЕР: ЗАМЕНЫ =====
+function renderSwaps(){
+  let html = '';
+  swaps.forEach((s,i)=>{
+    html += `<div class="rowline">
+      <input type="date" value="${s.date}" onchange="swaps[${i}].date=this.value; renderAll()">
+      <select onchange="swaps[${i}].original=this.value; renderAll()">
+        <option value="">Кто должен выйти</option>
+        ${employees.map(e=>`<option value="${e.name}" ${s.original===e.name?'selected':''}>${e.name}</option>`).join('')}
+      </select>
+      <select onchange="swaps[${i}].substitute=this.value; renderAll()">
+        <option value="">Кто вместо</option>
+        ${employees.map(e=>`<option value="${e.name}" ${s.substitute===e.name?'selected':''}>${e.name}</option>`).join('')}
+      </select>
+      <select onchange="swaps[${i}].reason=this.value; renderAll()">
+        ${["Больничный","Отпуск","Замена"].map(r=>`<option value="${r}" ${s.reason===r?'selected':''}>${r}</option>`).join('')}
+      </select>
+      <button class="icon-btn" onclick="swaps.splice(${i},1); renderAll()">✕</button>
+    </div>`;
+  });
+  $('swapsRows').innerHTML = html || '<div class="empty-note">Нет записей</div>';
+}
+
+function addSwap(){
+  const y = $('yearInput').value;
+  const m = $('monthSel').value;
+  swaps.push({date:`${y}-${pad(parseInt(m)+1)}-01`, original:"", substitute:"", reason:"Больничный"});
+  renderAll();
+  showTab('swaps');
+}
+
+// ===== РЕНДЕР: ЦИКЛЫ =====
+function renderShiftTypes(){
+  let html = '';
+  Object.keys(shiftTypes).forEach(name=>{
+    const d = shiftTypes[name];
+    const label = name.includes('День') ? '🟡' : '🔵';
+    html += `<div class="rowline" style="grid-template-columns:1fr;">
+      <div style="font-weight:600;">${name} ${label}</div>
+      <div class="field"><label>Дней в цикле</label><input type="number" value="${d.cycle}" onchange="shiftTypes['${name}'].cycle=parseInt(this.value)||1; renderAll()"></div>
+      <div class="field"><label>Рабочих дней</label><input type="number" value="${d.work}" onchange="shiftTypes['${name}'].work=parseInt(this.value)||0; renderAll()"></div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        ${renderCyclePreview(d)}
+        <label><input type="checkbox" ${d.invert?'checked':''} onchange="shiftTypes['${name}'].invert=this.checked; renderAll()"> в конце</label>
+      </div>
+    </div>`;
+  });
+  $('shiftTypesRows').innerHTML = html;
+}
+
+// ===== РЕНДЕР: СТАТИСТИКА =====
+function renderStats(days, refDate){
+  let dayS=0, nightS=0, sick=0, vac=0;
+  employees.forEach(emp=>{
+    days.forEach(d=>{
+      const st = computeStatus(d, emp, refDate);
+      if(st==='Р' || st==='РЗ'){
+        const t = getShiftTypeName(emp.shift);
+        if(t==='day') dayS++;
+        else if(t==='night') nightS++;
+      }
+      if(st==='Б') sick++;
+      if(st==='О') vac++;
+    });
+  });
+  $('statsRow').innerHTML = `
+    <div class="stat"><div class="num">${employees.length}</div><div class="lbl">👥 Сотрудников</div></div>
+    <div class="stat day"><div class="num" style="color:#e67e22;">${dayS}</div><div class="lbl">🟡 Дневных смен</div></div>
+    <div class="stat night"><div class="num" style="color:#2c3e8a;">${nightS}</div><div class="lbl">🔵 Ночных смен</div></div>
+    <div class="stat sick"><div class="num">${sick}</div><div class="lbl">🩺 Больничных</div></div>
+    <div class="stat vac"><div class="num">${vac}</div><div class="lbl">🏖 Отпусков</div></div>
+  `;
+}
+
+// ===== РЕНДЕР: ТАБЛИЦА =====
+function renderTable(){
+  const year = parseInt($('yearInput').value);
+  const month = parseInt($('monthSel').value);
+  const hours = parseFloat($('shiftHours').value) || 0;
+  const refDate = parseDate($('refDate').value);
+  const nDays = daysInMonth(year, month);
+  const today = new Date();
+  const search = ($('searchInput').value||'').toLowerCase();
+  const filter = $('filterShift').value;
+
+  const days = [];
+  for(let d=1; d<=nDays; d++) days.push(new Date(year, month, d));
+
+  const visible = employees.filter(e => 
+    e.name.toLowerCase().includes(search) &&
+    (filter==='' || e.shift===filter)
+  );
+
+  if(!employees.length){ $('scheduleTable').innerHTML = '<div class="empty-note">Добавьте сотрудников</div>'; return; }
+  if(!visible.length){ $('scheduleTable').innerHTML = '<div class="empty-note">Ничего не найдено</div>'; return; }
+
+  let html = `<table><thead><tr><th>Сотр.</th><th>Граф.</th>`;
+  days.forEach(d=>{
+    const w = d.getDay()===0 || d.getDay()===6;
+    const t = isSameDay(d, today);
+    html += `<th class="${w?'weekend':''} ${t?'today':''}">${t?'<span class="marker">⬇</span>':''}<span>${d.getDate()}</span><span style="display:block;font-size:9px;color:#888;">${WEEKDAYS[d.getDay()]}</span></th>`;
+  });
+  html += `<th>Смен</th><th>Час</th></tr></thead><tbody>`;
+
+  const totals = new Array(nDays).fill(0);
+
+  visible.forEach(emp=>{
+    html += `<tr><td>${emp.name}</td><td style="color:#888;font-size:11px;">${emp.shift||'—'}</td>`;
+    let cnt=0;
+    days.forEach((d,i)=>{
+      const st = computeStatus(d, emp, refDate);
+      if(st==='Р'||st==='РЗ') cnt++;
+      const w = d.getDay()===0 || d.getDay()===6;
+      const t = isSameDay(d, today);
+      const cls = getBadgeClass(st, emp);
+      const titles = {"Р":"Рабочий","РЗ":"Замена","В":"Выходной","Б":"Больничный","О":"Отпуск"};
+      html += `<td class="${w?'weekend':''} ${t?'today':''}" title="${titles[st]||''}" onclick="quickEdit('${emp.name}','${dateKey(d)}','${st}')">
+        ${st ? `<span class="badge ${cls}">${st}</span>` : ''}
+      </td>`;
+    });
+    html += `<td><b>${cnt}</b></td><td><b>${cnt*hours}</b></td></tr>`;
+  });
+
+  employees.forEach(emp=>{
+    days.forEach((d,i)=>{
+      const st = computeStatus(d, emp, refDate);
+      if(st==='Р'||st==='РЗ') totals[i]++;
+    });
+  });
+
+  html += `<tr class="totals"><td>Итого</td><td></td>`;
+  totals.forEach(t=>{ html += `<td>${t}</td>`; });
+  html += `<td></td><td></td></tr></tbody></table>`;
+
+  $('scheduleTable').innerHTML = html;
+  checkConflicts();
+}
+
+// ===== РЕНДЕР: КАЛЕНДАРЬ =====
+function renderCalendar(){
+  const year = parseInt($('yearInput').value);
+  const month = parseInt($('monthSel').value);
+  const refDate = parseDate($('refDate').value);
+  const nDays = daysInMonth(year, month);
+  const today = new Date();
+  const search = ($('searchInput').value||'').toLowerCase();
+  const filter = $('filterShift').value;
+
+  const visible = employees.filter(e => 
+    e.name.toLowerCase().includes(search) &&
+    (filter==='' || e.shift===filter)
+  );
+
+  if(!employees.length){ $('calendarContainer').innerHTML = '<div class="empty-note">Добавьте сотрудников</div>'; return; }
+
+  const firstDay = new Date(year, month, 1).getDay();
+  const startOffset = firstDay===0 ? 6 : firstDay-1;
+
+  let html = '<div class="calendar-grid">';
+  ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].forEach((d,i)=>{
+    html += `<div class="calendar-header ${i>=5?'weekend':''}">${d}</div>`;
+  });
+
+  for(let i=0; i<startOffset; i++) html += `<div class="calendar-cell empty"></div>`;
+
+  for(let d=1; d<=nDays; d++){
+    const date = new Date(year, month, d);
+    const isToday = isSameDay(date, today);
+    const isWeekend = date.getDay()===0 || date.getDay()===6;
+    const dateStr = dateKey(date);
+
+    const dayEmps = visible.filter(emp => {
+      const st = computeStatus(date, emp, refDate);
+      return st==='Р' || st==='РЗ';
+    }).sort((a,b) => {
+      const ta = getShiftTypeName(a.shift);
+      const tb = getShiftTypeName(b.shift);
+      if(ta==='day' && tb==='night') return -1;
+      if(ta==='night' && tb==='day') return 1;
+      return a.name.localeCompare(b.name);
+    });
+
+    html += `<div class="calendar-cell ${isToday?'today':''}">`;
+    html += `<div class="date ${isWeekend?'weekend':''}">${d}</div>`;
+    if(dayEmps.length){
+      html += '<div class="emp-list">';
+      dayEmps.slice(0,4).forEach(emp => {
+        const st = computeStatus(date, emp, refDate);
+        const cls = getBadgeClass(st, emp);
+        html += `<div class="emp-item"><span class="emp-badge ${cls}">${st}</span><span class="emp-name">${emp.name}</span></div>`;
+      });
+      if(dayEmps.length>4) html += `<div class="more">+${dayEmps.length-4} ещё</div>`;
+      html += '</div>';
+    } else {
+      html += '<div class="more" style="color:#d0d4dc;">—</div>';
+    }
+    html += '</div>';
+  }
+
+  html += '</div>';
+  $('calendarContainer').innerHTML = html;
+}
+
+// ===== ОБЩИЙ РЕНДЕР =====
+function renderSchedule(){
+  if(currentView==='table') renderTable();
+  else renderCalendar();
+}
+
+function renderAll(){
+  pushHistory();
+  renderEmployees();
+  renderShiftTypes();
+  renderSwaps();
+  renderStats(getDays(), parseDate($('refDate').value));
+  renderSchedule();
+  updateMonthLabel();
+  saveStorage();
+}
+
+function getDays(){
+  const year = parseInt($('yearInput').value);
+  const month = parseInt($('monthSel').value);
+  const days = [];
+  for(let d=1; d<=daysInMonth(year, month); d++) days.push(new Date(year, month, d));
+  return days;
+}
+
+function updateMonthLabel(){
+  const m = parseInt($('monthSel').value);
+  const y = $('yearInput').value;
+  $('monthLabel').textContent = `${MONTHS[m]} ${y}`;
+}
+
+// ===== БЫСТРОЕ РЕДАКТИРОВАНИЕ =====
+function quickEdit(name, date, status){
+  if(!status){ toast(`❌ ${name} не работает`); return; }
+  const idx = swaps.findIndex(s => s.date===date && s.original===name);
+  const action = confirm(`${name}\n${date}\nСтатус: ${status}\n\nOK — больничный, Отмена — отпуск`);
+  const reason = action ? "Больничный" : "Отпуск";
+  if(idx>=0) swaps[idx].reason = reason;
+  else swaps.push({date, original:name, substitute:"", reason});
+  renderAll();
+  toast(`✅ ${name} — ${reason}`);
+}
+
+// ===== НАВИГАЦИЯ =====
+function shiftMonth(delta){
+  const sel = $('monthSel');
+  const yr = $('yearInput');
+  let m = parseInt(sel.value) + delta;
+  let y = parseInt(yr.value);
+  if(m<0){ m=11; y--; }
+  if(m>11){ m=0; y++; }
+  sel.value = m;
+  yr.value = y;
+  renderAll();
+}
+
+function goToday(){
+  const t = new Date();
+  $('monthSel').value = t.getMonth();
+  $('yearInput').value = t.getFullYear();
+  renderAll();
+  toast('📅 Сегодня');
+}
+
+// ===== ПОИСК С DEBOUNCE =====
+function debounceRender(){
+  clearTimeout(searchTimeout);
+  searchTimeout = setTimeout(renderSchedule, 300);
+}
+
+// ===== КОНФЛИКТЫ =====
+function checkConflicts(){
+  const conflicts = {};
+  swaps.forEach(s => {
+    if(s.substitute && s.original){
+      const key = s.date+'|'+s.substitute;
+      if(!conflicts[key]) conflicts[key]=[];
+      conflicts[key].push(s.original);
+    }
+  });
+  let warnings = [];
+  Object.entries(conflicts).forEach(([key, vals]) => {
+    if(vals.length>1){
+      const [date, sub] = key.split('|');
+      warnings.push(`⚠️ ${sub} заменяет ${vals.join(', ')} ${date}`);
+    }
+  });
+  $('conflictsWarning').innerHTML = warnings.length ? 
+    `<div style="background:#fde3e2;padding:10px;border-radius:8px;margin-top:10px;border-left:3px solid #dc2626;">
+      <strong>⚠️ Конфликты:</strong> ${warnings.join('; ')}
+    </div>` : '';
+}
+
+// ===== ЭКСПОРТ/ИМПОРТ =====
+function exportData(){
+  const data = {
+    employees, swaps, shiftTypes,
+    settings: {
+      month: $('monthSel').value,
+      year: $('yearInput').value,
+      shiftHours: $('shiftHours').value,
+      refDate: $('refDate').value
+    }
+  };
+  const blob = new Blob([JSON.stringify(data,null,2)], {type:"application/json"});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'grafik-scio.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast('✅ Экспортировано');
+}
+
+function importData(e){
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try{
+      const data = JSON.parse(ev.target.result);
+      if(data.employees) employees = data.employees;
+      if(data.swaps) swaps = data.swaps;
+      if(data.shiftTypes) shiftTypes = data.shiftTypes;
+      if(data.settings){
+        if(data.settings.month!==undefined) $('monthSel').value = data.settings.month;
+        if(data.settings.year) $('yearInput').value = data.settings.year;
+        if(data.settings.shiftHours) $('shiftHours').value = data.settings.shiftHours;
+        if(data.settings.refDate) $('refDate').value = data.settings.refDate;
+      }
+      renderAll();
+      toast('✅ Импортировано');
+    }catch(err){ alert('❌ Ошибка: '+err.message); }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+function exportCSV(){
+  const year = parseInt($('yearInput').value);
+  const month = parseInt($('monthSel').value);
+  const hours = parseFloat($('shiftHours').value) || 0;
+  const refDate = parseDate($('refDate').value);
+  const nDays = daysInMonth(year, month);
+  const days = [];
+  for(let d=1; d<=nDays; d++) days.push(new Date(year, month, d));
+  
+  let csv = '\uFEFF';
+  csv += 'Сотрудник,Табельный,График,' + days.map(d=>d.getDate()).join(',') + ',Смен,Часов\n';
+  employees.forEach(emp => {
+    const row = [emp.name, emp.id||'', emp.shift||''];
+    let cnt=0;
+    days.forEach(d => {
+      const st = computeStatus(d, emp, refDate);
+      row.push(st||'');
+      if(st==='Р'||st==='РЗ') cnt++;
+    });
+    row.push(cnt);
+    row.push(cnt*hours);
+    csv += row.join(',') + '\n';
+  });
+  const total = ['Итого','',''];
+  for(let i=0; i<nDays; i++){
+    let c=0;
+    employees.forEach(emp => {
+      const st = computeStatus(days[i], emp, refDate);
+      if(st==='Р'||st==='РЗ') c++;
+    });
+    total.push(c);
+  }
+  total.push(''); total.push('');
+  csv += total.join(',') + '\n';
+  
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `график_${MONTHS[month]}_${year}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast('📊 CSV готов');
+}
+
+// ===== СОХРАНЕНИЕ =====
+function saveStorage(){
+  localStorage.setItem('scioSchedule', JSON.stringify({
+    employees, swaps, shiftTypes, view: currentView
+  }));
+}
+
+function loadStorage(){
+  const saved = localStorage.getItem('scioSchedule');
+  if(saved){
+    try{
+      const data = JSON.parse(saved);
+      if(data.employees) employees = data.employees;
+      if(data.swaps) swaps = data.swaps;
+      if(data.shiftTypes) shiftTypes = data.shiftTypes;
+      if(data.view) currentView = data.view;
+    }catch(e){}
+  }
+}
+
+// ===== ИНИЦИАЛИЗАЦИЯ =====
+function init(){
+  loadStorage();
+  
+  const sel = $('monthSel');
+  sel.innerHTML = MONTHS.map((m,i)=>`<option value="${i}">${m}</option>`).join('');
+  
+  const today = new Date();
+  $('monthSel').value = today.getMonth();
+  $('yearInput').value = today.getFullYear();
+  
+  // Восстанавливаем вид
+  document.querySelectorAll('.view-toggle button').forEach(b => {
+    b.classList.toggle('active', b.dataset.view === currentView);
+  });
+  $('tableContainer').style.display = currentView==='table' ? 'block' : 'none';
+  $('calendarContainer').style.display = currentView==='calendar' ? 'block' : 'none';
+  
+  renderAll();
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
